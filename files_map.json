@@ -1,0 +1,141 @@
+{
+  "_note": "One entry per downloadable Excel episode. Public replies point only to the dedicated techalmashi-downloads repository; the production repository is never linked.",
+  "files": [
+    {
+      "episode": "ep01-snake",
+      "videoId": "rbvYJoA0FbY",
+      "title": "لعبة الثعبان داخل Excel؟! 🐍 #shorts",
+      "file": "files/snake.xlsm",
+      "reply": "تفضّل 🐍 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/snake.xlsm\nافتح الملف واضغط Enable Content ثم Play، والعب بالأسهم! خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/snake.xlsm"
+    },
+    {
+      "episode": "ep02-cube",
+      "videoId": "H1vlM8GvZIs",
+      "title": "مكعّب ثلاثي الأبعاد يدور داخل Excel… بلا أي كود! 🧊 #shorts",
+      "file": "files/cube3d.xlsx",
+      "reply": "تفضّل 🧊 حمّل المكعّب من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/cube3d.xlsx\nاسحب الشريط تحت الرسمة (أو غيّر الرقم في H4) وشاهد المكعّب يدور، بلا أي كود! خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/cube3d.xlsx"
+    },
+    {
+      "episode": "ep03-tetris",
+      "videoId": "LENXUU_sCvk",
+      "title": "لعبة تتريس حقيقية داخل Excel؟! 🎮 الملف مجاني #shorts",
+      "file": "files/tetris.xlsm",
+      "reply": "تفضّل 🎮 حمّل تتريس من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/tetris.xlsm\nافتح الملف واضغط Enable Content ثم Play. الأسهم للحركة، الأعلى للتدوير، الأسفل للإسراع، Esc للإيقاف (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/tetris.xlsm"
+    },
+    {
+      "episode": "ep04-maze3d",
+      "videoId": "K-jLrdmkQsM",
+      "title": "لعبة ثلاثية الأبعاد داخل Excel؟! 🕹️ متاهة تمشي فيها بالأسهم #shorts",
+      "file": "files/maze3d.xlsm",
+      "reply": "تفضّل 🕹️ حمّل المتاهة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/maze3d.xlsm\nافتح الملف واضغط Enable Content ثم Play. الأعلى/الأسفل للمشي، يمين/يسار للالتفاف، ودوّر على الجدار الأخضر (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/maze3d.xlsm"
+    },
+    {
+      "episode": "ep05-mandelbrot",
+      "videoId": "PIFMRt0CHbk",
+      "title": "لوحة لا نهائية داخل Excel؟! 🌀 كسورية ماندلبروت تغوص فيها بنقرتين #shorts",
+      "file": "files/mandelbrot.xlsm",
+      "reply": "تفضّل 🌀 حمّل الكسورية من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/mandelbrot.xlsm\nافتح الملف واضغط Enable Content فتُرسم وحدها. انقر مرتين على أي خلية للتكبير، وزر الفأرة الأيمن للتصغير (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/mandelbrot.xlsm"
+    },
+    {
+      "episode": "ep06-flappy",
+      "videoId": "GeHgTtuz6k8",
+      "title": "Flappy Bird داخل Excel؟! 🐦 لعبة حقيقية تلعبها بالمسافة… الملف مجاني #shorts",
+      "file": "files/flappy.xlsm",
+      "reply": "تفضّل 🐦 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/flappy.xlsm\nافتح الملف واضغط Enable Content ثم Play. المسافة (أو السهم للأعلى) للقفز، وEsc للإيقاف (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/flappy.xlsm"
+    },
+    {
+      "episode": "ep07-pacman",
+      "videoId": "asCGkWBQ2uI",
+      "title": "باك مان داخل Excel؟! 👻 أشباح تطاردك بأقصر طريق… الملف مجاني #shorts",
+      "file": "files/pacman.xlsm",
+      "reply": "تفضّل 👻 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/pacman.xlsm\nافتح الملف واضغط Enable Content ثم Play. الأسهم للحركة، وD لإظهار أرقام المسافة التي تتبعها الأشباح، وEsc للإيقاف (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/pacman.xlsm"
+    },
+    {
+      "episode": "ep08-invaders",
+      "videoId": "LhuaYmGhfqA",
+      "title": "Space Invaders داخل Excel؟! 👾 أسطول غزاة من الخلايا… الملف مجاني #shorts",
+      "file": "files/invaders.xlsm",
+      "reply": "تفضّل 👾 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/invaders.xlsm\nافتح الملف واضغط Enable Content ثم Play. السهمان يمين ويسار للحركة، والمسافة للإطلاق، وEsc للإيقاف (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/invaders.xlsm"
+    },
+    {
+      "episode": "ep09-breakout",
+      "videoId": "Ip71KGZh3a0",
+      "title": "لعبة تحطيم الطوب داخل Excel؟! 🧱 كرة ترتدّ حقًّا بين الخلايا… الملف مجاني #shorts",
+      "file": "files/breakout.xlsm",
+      "reply": "تفضّل 🧱 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/breakout.xlsm\nافتح الملف واضغط Enable Content ثم Play. السهمان يمين ويسار للمضرب، والمسافة للإطلاق، وEsc للإيقاف (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/breakout.xlsm"
+    },
+    {
+      "episode": "ep10-minesweeper",
+      "videoId": "bUC36y4xgfk",
+      "title": "كاسحة الألغام داخل Excel؟! 💣 اضغط خلية… وتنفتح الخلايا الفارغة وحدها… الملف مجاني #shorts",
+      "file": "files/minesweeper.xlsm",
+      "reply": "تفضّل 💣 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/minesweeper.xlsm\nافتح الملف واضغط Enable Content. انقر أي خلية لفتحها، وانقر بزر الفأرة الأيمن لوضع علَم، والخلية الخضراء NEW GAME للبدء من جديد. أول نقرة آمنة دائمًا (Excel على ويندوز أو ماك). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/minesweeper.xlsm"
+    },
+    {
+      "episode": "ep11-2048",
+      "videoId": "QydWlbR16Z8",
+      "title": "لعبة 2048 داخل Excel؟! 🟨 اضغط سهمًا… فتندمج الخلايا حتى 2048… الملف مجاني #shorts",
+      "file": "files/game2048.xlsm",
+      "reply": "تفضّل 🟨 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/game2048.xlsm\nافتح الملف واضغط Enable Content، ثم العب بالأسهم: كل الأرقام تنزلق والمتشابهة تندمج. الخلية الخضراء NEW GAME للبدء من جديد (Excel على ويندوز أو ماك). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/game2048.xlsm"
+    },
+    {
+      "episode": "ep12-platformer",
+      "videoId": "",
+      "title": "لعبة منصّات كاملة داخل Excel؟! 🏃 بطلٌ يجري ويقفز بجاذبية حقيقية… الملف مجاني #shorts",
+      "file": "files/platformer.xlsm",
+      "reply": "تفضّل 🏃 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/platformer.xlsm\nافتح الملف واضغط Enable Content، ثم اضغط Play. الأسهم يمين/يسار للجري، والسهم للأعلى أو المسافة للقفز، وEsc للإيقاف. اجمع العملات وتجنّب الحُفَر حتى العلَم (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/platformer.xlsm"
+    },
+    {
+      "episode": "ep13-racing",
+      "videoId": "",
+      "title": "سباق سيارات داخل Excel؟! 🏎️ الطريق ينزل خليةً خلية والسرعة تزداد وحدها… الملف مجاني #shorts",
+      "file": "files/racing.xlsm",
+      "reply": "تفضّل 🏎️ حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/racing.xlsm\nافتح الملف واضغط Enable Content، ثم اضغط Play. السهمان يمين ويسار للقيادة، وEsc للإيقاف. تفادَ السيارات، والسرعة تزداد وحدها (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/racing.xlsm"
+    },
+    {
+      "episode": "ep14-xo",
+      "videoId": "",
+      "title": "إكس أو ضد Excel؟! ⭕ يجرّب كل المباريات قبل أن يلعب… ولا يخسر أبدًا… الملف مجاني #shorts",
+      "file": "files/tictactoe.xlsm",
+      "reply": "تفضّل ⭕ حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/tictactoe.xlsm\nافتح الملف واضغط Enable Content، ثم انقر أي خانة لتلعب X. Excel يرد بخوارزمية Minimax وتظهر أرقام كل خانة على اليمين. NEW GAME للبدء من جديد، وEXCEL STARTS ليبدأ هو. حاول أن تهزمه! (Excel على ويندوز أو ماك). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/tictactoe.xlsm"
+    },
+    {
+      "episode": "ep15-pong",
+      "videoId": "",
+      "title": "لعبة من سنة 1972… داخل Excel؟! 🕹️ مضرب Excel يعرف أين ستصل الكرة… الملف مجاني #shorts",
+      "file": "files/pong.xlsm",
+      "reply": "تفضّل 🕹️ حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/pong.xlsm\nافتح الملف واضغط Enable Content، ثم اضغط Play. السهمان أعلى/أسفل (أو W/S) لمضربك، وEsc للإيقاف. أول من يصل إلى 7 يفوز… جرّب أن تهزم مضرب Excel (Excel على ويندوز). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/pong.xlsm"
+    },
+    {
+      "episode": "ep16-sudoku",
+      "videoId": "",
+      "title": "أصعب سودوكو في العالم… حلّه Excel وحده؟! 🧩 49,558 محاولة… الملف مجاني #shorts",
+      "file": "files/sudoku.xlsm",
+      "reply": "تفضّل 🧩 حمّل الملف من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/sudoku.xlsm\nافتح الملف واضغط Enable Content، ثم Solve. اضغط Clear واكتب أي سودوكو عندك ثم Solve، وغيّر Speed للسرعة (1 = تشاهد كل خطوة)، وEsc للإيقاف. خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/sudoku.xlsm"
+    },
+    {
+      "episode": "ep17-connect4",
+      "videoId": "",
+      "title": "أربعة في صف ضد Excel؟! 🔴🟡 اللعبة تعمل من أول ثانية… وExcel يفكّر 5 حركات قبل كل قرص… الملف مجاني #shorts",
+      "file": "files/connect4.xlsm",
+      "reply": "تفضّل 🔴🟡 حمّل اللعبة من هنا:\nhttps://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/connect4.xlsm\nافتح الملف واضغط Enable Content، ثم انقر أي عمود لتُسقط قرصك الأصفر. Excel يردّ بالأحمر، وتحت اللوحة درجة كل عمود. NEW GAME للبدء من جديد (Excel على ويندوز أو ماك). خلّيك ذكي 💚",
+      "download_url": "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files/connect4.xlsm"
+    }
+  ]
+}
