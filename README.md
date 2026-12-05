@@ -6,7 +6,9 @@ comment, with the download link. The files themselves live in
 [techalmashi-downloads](https://github.com/adhamn75/techalmashi-downloads).
 
 - Free: public repository, GitHub-hosted runners, free YouTube/Instagram APIs.
-- One reply per person per video, ever. Replies are logged in `state/` as short hashes only, never names or comment text.
+- YouTube sends at most one automatic reply per author channel ID across the configured videos. It skips authors with an existing channel reply found in the threads it scans. The newest 50 threads per scanned video are checked per run. Instagram retains its existing behavior.
+- YouTube uses the predefined reply for the matching file. A short file request uses the current video's reply, and an explicit Snake request uses the Snake reply. Ambiguous text is skipped. No AI service is called.
+- Reply tracking in `state/` stores hashes for authors and retains the old reply history for compatibility.
 - This repository holds no videos, no source code of the channel and no keys. Keys are Actions secrets.
 - Kill switch: add a file named `.replies_off` to the repository root and nothing is posted.
 - Test without posting: Actions > "Replies to file requests" > Run workflow > tick *dry_run*.
