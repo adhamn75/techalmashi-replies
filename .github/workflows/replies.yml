@@ -3,8 +3,9 @@ name: Replies to file requests
 # Free: this repository is public, so GitHub-hosted runners cost nothing and use no minutes of any plan.
 # Replies under comments that ask for an Excel file (YouTube + Instagram), at most five replies per platform per run.
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
-#   YT_CLIENT_SECRET, YT_TOKEN_ENC   (YouTube; the encrypted token text and the key that opens it)
+#   YT_CLIENT_SECRET, YT_TOKEN_ENC   (YouTube; the client secret and encrypted refresh token)
 #   IG_ACCESS_TOKEN, IG_USER_ID      (Instagram; optional - without them the Instagram step is skipped)
+# YouTube variables: YT_CLIENT_ID and YT_EXPECTED_CHANNEL_ID.
 # Without secrets every step exits quietly. Kill switch: add a file named .replies_off to the repo root.
 on:
   schedule:
@@ -37,11 +38,13 @@ jobs:
       - run: pip install -q google-api-python-client google-auth
       - name: YouTube replies
         env:
+          YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID }}
+          YT_EXPECTED_CHANNEL_ID: ${{ vars.YT_EXPECTED_CHANNEL_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
           DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}
         run: |
-          if [ -z "$YT_CLIENT_SECRET" ] || [ -z "$YT_TOKEN_ENC" ]; then echo "YouTube secrets not set yet: nothing to do"; exit 0; fi
+          if [ -z "$YT_CLIENT_ID" ] || [ -z "$YT_EXPECTED_CHANNEL_ID" ] || [ -z "$YT_CLIENT_SECRET" ] || [ -z "$YT_TOKEN_ENC" ]; then echo "YouTube configuration not set yet: nothing to do"; exit 0; fi
           T=$(printf '%s' "$YT_TOKEN_ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:YT_CLIENT_SECRET)
           echo "::add-mask::$T"
           export YT_REFRESH_TOKEN="$T"
