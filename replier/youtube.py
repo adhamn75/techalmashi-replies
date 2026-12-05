@@ -203,8 +203,11 @@ def main() -> int:
         print("Replies are paused after a refused reply (see state/youtube_blocked.json).")
         return 0
     yt = client()
-    me, ups = uploads(yt)
     expected_channel = os.environ.get("YT_EXPECTED_CHANNEL_ID", "").strip()
+    if not expected_channel:
+        channels = yt.channels().list(part="id", forHandle="@tech3almashi").execute().get("items", [])
+        expected_channel = channels[0]["id"] if len(channels) == 1 else ""
+    me, ups = uploads(yt)
     if not expected_channel or me != expected_channel:
         print("OAuth channel does not match the configured YouTube channel.")
         return 1
