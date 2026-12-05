@@ -15,7 +15,7 @@ MAP = ROOT / "files_map.json"
 LOG = ROOT / "state" / "ig_replied.json"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 API = "https://graph.facebook.com/v27.0"
-MAX_REPLIES = 20
+MAX_REPLIES = 5
 
 # words in the reel caption (lower-case) -> files_map "episode" id
 IG_KEYWORDS = {
