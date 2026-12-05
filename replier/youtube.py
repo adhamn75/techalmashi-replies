@@ -29,7 +29,6 @@ AUTHORS = STATE / "youtube_authors.json"
 BLOCKED = STATE / "youtube_blocked.json"
 OFF = ROOT / ".replies_off"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
-MAX_REPLIES = 1  # per run, safety cap (each reply costs 50 of the 10,000 daily quota units)
 BLOCK_HOURS = 6
 FRESH_DAYS = 7  # newer videos are read on every run; older ones about once an hour
 
@@ -250,8 +249,6 @@ def main() -> int:
     for e, parent_id, key in candidates:
         if key in authors:
             continue
-        if sent >= MAX_REPLIES:
-            break
         if DRY_RUN:
             print(f"[{e['episode']}] WOULD send the configured reply")
         else:
