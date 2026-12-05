@@ -29,7 +29,7 @@ AUTHORS = STATE / "youtube_authors.json"
 BLOCKED = STATE / "youtube_blocked.json"
 OFF = ROOT / ".replies_off"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
-MAX_REPLIES = 5  # per run, safety cap (each reply costs 50 of the 10,000 daily quota units)
+MAX_REPLIES = 1  # per run, safety cap (each reply costs 50 of the 10,000 daily quota units)
 BLOCK_HOURS = 6
 FRESH_DAYS = 7  # newer videos are read on every run; older ones about once an hour
 
