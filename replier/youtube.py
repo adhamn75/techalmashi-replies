@@ -103,13 +103,20 @@ def parse_time(s: str | None):
         return None
 
 
-def uploads(yt) -> tuple[str, dict]:
-    """The channel id and its newest 100 uploads: video id -> title and publish time (2 quota units)."""
-    channels = yt.channels().list(part="id,contentDetails", mine=True).execute().get("items", [])
+def authorized_channel(yt) -> str:
+    response = yt.channels().list(part="id", mine=True).execute()
+    channels = response.get("items", [])
     if len(channels) != 1:
         raise ValueError("YouTube OAuth did not resolve to one channel. Check the selected channel account.")
-    ch = channels[0]
-    playlist = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+    return channels[0]["id"]
+
+
+def uploads(yt, channel_id: str) -> dict:
+    """Return the newest 100 uploads for the verified channel."""
+    channels = yt.channels().list(part="contentDetails", id=channel_id).execute().get("items", [])
+    if len(channels) != 1:
+        raise ValueError("YouTube did not return upload details for the verified channel.")
+    playlist = channels[0]["contentDetails"]["relatedPlaylists"]["uploads"]
     out, token = {}, None
     for _ in range(2):
         r = yt.playlistItems().list(
@@ -122,7 +129,7 @@ def uploads(yt) -> tuple[str, dict]:
         token = r.get("nextPageToken")
         if not token:
             break
-    return ch["id"], out
+    return out
 
 
 def entries(now: datetime, ups: dict) -> list[dict]:
@@ -211,12 +218,13 @@ def main() -> int:
         channels = yt.channels().list(part="id", forHandle="@tech3almashi").execute().get("items", [])
         expected_channel = channels[0]["id"] if len(channels) == 1 else ""
     try:
-        me, ups = uploads(yt)
+        me = authorized_channel(yt)
+        if not expected_channel or me != expected_channel:
+            raise ValueError("OAuth channel does not match the configured YouTube channel.")
+        print("Verified OAuth channel matches @tech3almashi.")
+        ups = uploads(yt, me)
     except ValueError as err:
         print(f"::error::{err}")
-        return 1
-    if not expected_channel or me != expected_channel:
-        print("OAuth channel does not match the configured YouTube channel.")
         return 1
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or os.environ.get("FORCE_ALL") == "1"
     catalog = entries(now, ups)
