@@ -15,7 +15,6 @@ MAP = ROOT / "files_map.json"
 LOG = ROOT / "state" / "ig_replied.json"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 API = "https://graph.facebook.com/v27.0"
-MAX_REPLIES = 1
 
 # words in the reel caption (lower-case) -> files_map "episode" id
 IG_KEYWORDS = {
@@ -136,8 +135,6 @@ def main():
     for comment_id, key, target in candidates:
         if key in authors:
             continue
-        if sent >= MAX_REPLIES:
-            break
         if not DRY_RUN:
             call(f"{comment_id}/replies", {"message": files[target]}, post=True)
             done_c.add(comment_id)
