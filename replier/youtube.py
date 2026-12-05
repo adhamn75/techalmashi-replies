@@ -105,7 +105,10 @@ def parse_time(s: str | None):
 
 def uploads(yt) -> tuple[str, dict]:
     """The channel id and its newest 100 uploads: video id -> title and publish time (2 quota units)."""
-    ch = yt.channels().list(part="id,contentDetails", mine=True).execute()["items"][0]
+    channels = yt.channels().list(part="id,contentDetails", mine=True).execute().get("items", [])
+    if len(channels) != 1:
+        raise ValueError("YouTube OAuth did not resolve to one channel. Check the selected channel account.")
+    ch = channels[0]
     playlist = ch["contentDetails"]["relatedPlaylists"]["uploads"]
     out, token = {}, None
     for _ in range(2):
@@ -207,7 +210,11 @@ def main() -> int:
     if not expected_channel:
         channels = yt.channels().list(part="id", forHandle="@tech3almashi").execute().get("items", [])
         expected_channel = channels[0]["id"] if len(channels) == 1 else ""
-    me, ups = uploads(yt)
+    try:
+        me, ups = uploads(yt)
+    except ValueError as err:
+        print(f"::error::{err}")
+        return 1
     if not expected_channel or me != expected_channel:
         print("OAuth channel does not match the configured YouTube channel.")
         return 1
