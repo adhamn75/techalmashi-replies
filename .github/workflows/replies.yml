@@ -5,7 +5,7 @@ name: Replies to file requests
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
 #   YT_CLIENT_SECRET, YT_REFRESH_TOKEN   (YouTube OAuth credentials)
 #   IG_ACCESS_TOKEN, IG_USER_ID      (Instagram; optional - without them the Instagram step is skipped)
-# YouTube variables: YT_CLIENT_ID and YT_EXPECTED_CHANNEL_ID.
+# YouTube variables YT_CLIENT_ID and YT_EXPECTED_CHANNEL_ID can override the app and channel defaults.
 # Without secrets every step exits quietly. Kill switch: add a file named .replies_off to the repo root.
 on:
   schedule:
@@ -38,14 +38,14 @@ jobs:
       - run: pip install -q google-api-python-client google-auth
       - name: YouTube replies
         env:
-          YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID }}
+          YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID || '341469001296-s8c6l4f9keuqbp6sngbil3ev4mhh8oj4.apps.googleusercontent.com' }}
           YT_EXPECTED_CHANNEL_ID: ${{ vars.YT_EXPECTED_CHANNEL_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
           DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}
         run: |
-          if [ -z "$YT_CLIENT_ID" ] || [ -z "$YT_EXPECTED_CHANNEL_ID" ] || [ -z "$YT_CLIENT_SECRET" ] || { [ -z "$YT_REFRESH_TOKEN" ] && [ -z "$YT_TOKEN_ENC" ]; }; then echo "YouTube configuration not set yet: nothing to do"; exit 0; fi
+          if [ -z "$YT_CLIENT_ID" ] || [ -z "$YT_CLIENT_SECRET" ] || { [ -z "$YT_REFRESH_TOKEN" ] && [ -z "$YT_TOKEN_ENC" ]; }; then echo "YouTube configuration not set yet: nothing to do"; exit 0; fi
           if [ -z "$YT_REFRESH_TOKEN" ]; then
             YT_REFRESH_TOKEN=$(printf '%s' "$YT_TOKEN_ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:YT_CLIENT_SECRET)
             echo "::add-mask::$YT_REFRESH_TOKEN"
