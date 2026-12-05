@@ -90,7 +90,7 @@ def client():
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        client_id="1098334853097-svmse3o063e65tfumg0q23u3cml9mttt.apps.googleusercontent.com",
+        client_id=os.environ["YT_CLIENT_ID"].strip(),
         client_secret=os.environ["YT_CLIENT_SECRET"].strip(),
         token_uri="https://oauth2.googleapis.com/token",
     )
@@ -205,6 +205,10 @@ def main() -> int:
         return 0
     yt = client()
     me, ups = uploads(yt)
+    expected_channel = os.environ.get("YT_EXPECTED_CHANNEL_ID", "").strip()
+    if not expected_channel or me != expected_channel:
+        print("OAuth channel does not match the configured YouTube channel.")
+        return 1
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or os.environ.get("FORCE_ALL") == "1"
     catalog = entries(now, ups)
     todo = [e for e in catalog if e.get("reply") and (manual or due(e, now))]
