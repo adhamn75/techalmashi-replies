@@ -39,7 +39,7 @@ jobs:
       - name: YouTube replies
         env:
           YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID || '341469001296-s8c6l4f9keuqbp6sngbil3ev4mhh8oj4.apps.googleusercontent.com' }}
-          YT_EXPECTED_CHANNEL_ID: ${{ vars.YT_EXPECTED_CHANNEL_ID }}
+          YT_EXPECTED_CHANNEL_ID: ${{ vars.YT_EXPECTED_CHANNEL_ID || 'UC089ZB6HkdbJhATBrddL7oQ' }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
