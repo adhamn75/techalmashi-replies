@@ -1,7 +1,7 @@
 name: Replies to file requests
 
 # Free: this repository is public, so GitHub-hosted runners cost nothing and use no minutes of any plan.
-# Replies under comments that ask for an Excel file (YouTube + Instagram), at most five replies per platform per run.
+# Replies under comments that ask for an Excel file (YouTube + Instagram), at most one reply per platform per run.
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
 #   YT_CLIENT_SECRET, YT_TOKEN_ENC   (YouTube; the client secret and encrypted refresh token)
 #   IG_ACCESS_TOKEN, IG_USER_ID      (Instagram; optional - without them the Instagram step is skipped)
