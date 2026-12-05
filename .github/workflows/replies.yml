@@ -1,7 +1,7 @@
 name: Replies to file requests
 
 # Free: this repository is public, so GitHub-hosted runners cost nothing and use no minutes of any plan.
-# Replies under comments that ask for an Excel file (YouTube + Instagram), one reply per person per video.
+# Replies under comments that ask for an Excel file (YouTube + Instagram), at most five replies per platform per run.
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
 #   YT_CLIENT_SECRET, YT_TOKEN_ENC   (YouTube; the encrypted token text and the key that opens it)
 #   IG_ACCESS_TOKEN, IG_USER_ID      (Instagram; optional - without them the Instagram step is skipped)
@@ -14,7 +14,7 @@ on:
       dry_run:
         description: "Only list what it would reply to"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -39,7 +39,7 @@ jobs:
         env:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}
         run: |
           if [ -z "$YT_CLIENT_SECRET" ] || [ -z "$YT_TOKEN_ENC" ]; then echo "YouTube secrets not set yet: nothing to do"; exit 0; fi
           T=$(printf '%s' "$YT_TOKEN_ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:YT_CLIENT_SECRET)
@@ -51,7 +51,7 @@ jobs:
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          DRY_RUN: ${{ (inputs.dry_run || vars.IG_LIVE_REPLIES != '1') && '1' || '0' }}
         run: |
           if [ -z "$IG_ACCESS_TOKEN" ] || [ -z "$IG_USER_ID" ]; then echo "Instagram secrets not set yet: nothing to do"; exit 0; fi
           python replier/instagram.py
