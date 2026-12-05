@@ -4,11 +4,8 @@ Every run: for each video in files_map.json (its videoId, or the upload whose ti
 title), read the newest comment threads and, when a top-level comment asks for the file (اريده / بدي / الملف /
 رابط / send / file ...), reply under it once with that entry's "reply" text.
 
-One reply per person per video, ever (owner's rule, after a bug once sent 156 replies to one comment):
-- a thread we answered is kept in state/youtube_replied.json;
-- every (video, author) pair is kept in state/youtube_pairs.json as a short hash, so no commenter name is
-  ever written to this public repository;
-- threads where the channel already replied are skipped.
+One reply per YouTube author across the channel. The bot checks existing channel replies on the
+threads it reads and keeps hashed author IDs, including authors answered manually on those threads.
 A refused reply pauses replies for 6 hours (state/youtube_blocked.json): each refused call still costs quota.
 Kill switch: create a file named .replies_off in the repo root. DRY_RUN=1 only lists what it would reply to.
 
@@ -28,6 +25,7 @@ MAP = ROOT / "files_map.json"
 STATE = ROOT / "state"
 REPLIED = STATE / "youtube_replied.json"
 PAIRS = STATE / "youtube_pairs.json"
+AUTHORS = STATE / "youtube_authors.json"
 BLOCKED = STATE / "youtube_blocked.json"
 OFF = ROOT / ".replies_off"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
@@ -36,8 +34,9 @@ BLOCK_HOURS = 6
 FRESH_DAYS = 7  # newer videos are read on every run; older ones about once an hour
 
 ASK = re.compile(
-    r"(أ|ا|إ)ريد|اريده|بد(ي|ى)|ابغ(ى|ا)|أبغ(ى|ا)|\bأبي\b|\bابي\b|ارسل|أرسل|ابعت|ابعث|الملف|ملف|رابط|لينك|"
-    r"\bi\s*want\b|\bsend\b|\bfile\b|\blink\b|\bplease\b.*\b(file|link)\b",
+    r"(?:(?:أ|ا|إ)ريد(?:ه)?|بدي|ابغى|أبي|ابي|ارسل|أرسل|ابعت|ابعث|send|i want|"
+    r"file|link|الملف|ملف|الرابط|رابط|لينك|الكود|كود)"
+    r"(?:\s+(?:لي|the|me|please|الملف|ملف|الرابط|رابط|لينك|الكود|كود|file|link|code))*",
     re.IGNORECASE,
 )
 
@@ -52,17 +51,30 @@ def norm_title(s: str) -> str:
 
 def is_request(text: str) -> bool:
     t = norm(re.sub(r"<[^>]+>", " ", text))
-    return bool(ASK.search(t)) and len(t) < 300
+    return bool(ASK.fullmatch(re.sub(r"\s+", " ", t).strip(" \t!?؟.،")))
+
+
+def requests_snake(text: str) -> bool:
+    text = re.sub(r"\s+", " ", norm(text)).strip(" \t!?؟.،").lower()
+    match = re.fullmatch(r"(.*?)\s*(?:snake|سنيك|(?:لعبة )?الثعبان)", text)
+    if not match:
+        return False
+    prefix = re.sub(r"\s+(?:تبع|لعبة|for|of|the)$", "", match[1].strip()).strip()
+    return not prefix or is_request(prefix)
 
 
 def pair_key(video_id: str, who: str) -> str:
     return hashlib.sha256(f"{video_id}|{who}".encode()).hexdigest()[:16]
 
 
+def author_key(author_id: str) -> str:
+    return hashlib.sha256(author_id.encode()).hexdigest()
+
+
 def load_set(path: Path) -> set:
     try:
         return set(json.loads(path.read_text(encoding="utf-8")))
-    except Exception:
+    except FileNotFoundError:
         return set()
 
 
@@ -117,7 +129,7 @@ def entries(now: datetime, ups: dict) -> list[dict]:
     out, missing = [], []
     for e in json.loads(MAP.read_text(encoding="utf-8"))["files"]:
         vid = e.get("videoId") or by_title.get(norm_title(e.get("title", "")))
-        if not vid:
+        if not vid or vid not in ups:
             missing.append(e.get("episode"))
             continue
         pub = ups.get(vid, {}).get("published")
@@ -152,9 +164,24 @@ def owner_replied(yt, thread, owner: str) -> bool:
     if s["topLevelComment"]["snippet"].get("authorChannelId", {}).get("value") == owner:
         return True
     replies = thread.get("replies", {}).get("comments", [])
-    if s.get("totalReplyCount", 0) > len(replies):  # the API returns only some replies inline
-        replies = yt.comments().list(part="snippet", parentId=thread["id"], maxResults=100).execute()["items"]
-    return any(r["snippet"].get("authorChannelId", {}).get("value") == owner for r in replies)
+    def from_owner(items):
+        return any(r["snippet"].get("authorChannelId", {}).get("value") == owner for r in items)
+
+    if from_owner(replies):
+        return True
+    if s.get("totalReplyCount", 0) <= len(replies):
+        return False
+    parent_id = s["topLevelComment"]["id"]
+    token = None
+    while True:
+        page = yt.comments().list(
+            part="snippet", parentId=parent_id, maxResults=100, pageToken=token,
+        ).execute()
+        if from_owner(page["items"]):
+            return True
+        token = page.get("nextPageToken")
+        if not token:
+            return False
 
 
 def blocked(now: datetime) -> bool:
@@ -179,50 +206,65 @@ def main() -> int:
     yt = client()
     me, ups = uploads(yt)
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or os.environ.get("FORCE_ALL") == "1"
-    todo = [e for e in entries(now, ups) if e.get("reply") and (manual or due(e, now))]
+    catalog = entries(now, ups)
+    todo = [e for e in catalog if e.get("reply") and (manual or due(e, now))]
     replied, pairs = load_set(REPLIED), load_set(PAIRS)
-    sent = 0
+    authors = load_set(AUTHORS)
+    snake = next((e for e in catalog if e.get("episode") == "ep01-snake" and e.get("reply")), None)
+    candidates = []
     for e in todo:
         try:
             resp = read_threads(yt, e["videoId"])
-        except Exception as err:  # comments disabled, video removed...
+        except Exception as err:
             print(f"[{e['episode']}] cannot read comments: {err}")
-            continue
+            return 1
         for th in resp.get("items", []):
-            top = th["snippet"]["topLevelComment"]["snippet"]
-            owner = th["snippet"]["channelId"]
-            who = top.get("authorDisplayName", "?")
-            key = pair_key(e["videoId"], who)
-            if th["id"] in replied or key in pairs:
+            snippet = th["snippet"]
+            comment = snippet["topLevelComment"]
+            top = comment["snippet"]
+            who = top.get("authorChannelId", {}).get("value")
+            if not who or who == me or snippet.get("channelId") != me:
                 continue
-            if not is_request(top.get("textDisplay", "")):
+            key = author_key(who)
+            if key in authors:
                 continue
-            if owner_replied(yt, th, owner) or (me != owner and owner_replied(yt, th, me)):
-                replied.add(th["id"])
-                save_set(REPLIED, replied)
-                continue
-            if sent >= MAX_REPLIES:
-                print("Reached the per-run cap; the rest will be answered next run.")
-                return 0
-            if DRY_RUN:
-                print(f"[{e['episode']}] WOULD reply to a request ({len(top.get('textDisplay', ''))} chars)")
+            display_name = top.get("authorDisplayName")
+            legacy_match = display_name and any(
+                pair_key(item["videoId"], display_name) in pairs for item in catalog
+            )
+            if th["id"] in replied or legacy_match or owner_replied(yt, th, me):
+                authors.add(key)
             else:
-                try:
-                    yt.comments().insert(
-                        part="snippet", body={"snippet": {"parentId": th["id"], "textOriginal": e["reply"]}}
-                    ).execute()
-                except Exception as err:
-                    until = (now + timedelta(hours=BLOCK_HOURS)).isoformat()
-                    STATE.mkdir(exist_ok=True)
-                    BLOCKED.write_text(json.dumps({"until": until, "error": str(err)[:300]}) + "\n", encoding="utf-8")
-                    print(f"::warning::reply refused, pausing replies for {BLOCK_HOURS} h: {err}")
-                    return 0
-                replied.add(th["id"])
-                pairs.add(key)
-                save_set(REPLIED, replied)
-                save_set(PAIRS, pairs)
-                print(f"[{e['episode']}] replied to a request")
-            sent += 1
+                request = top.get("textDisplay", "")
+                target = snake if requests_snake(request) else e if is_request(request) else None
+                if target:
+                    candidates.append((target, comment["id"], key))
+
+    if not DRY_RUN:
+        save_set(AUTHORS, authors)
+    sent = 0
+    for e, parent_id, key in candidates:
+        if key in authors:
+            continue
+        if sent >= MAX_REPLIES:
+            break
+        if DRY_RUN:
+            print(f"[{e['episode']}] WOULD send the configured reply")
+        else:
+            try:
+                yt.comments().insert(
+                    part="snippet", body={"snippet": {"parentId": parent_id, "textOriginal": e["reply"]}}
+                ).execute()
+            except Exception:
+                until = (now + timedelta(hours=BLOCK_HOURS)).isoformat()
+                STATE.mkdir(exist_ok=True)
+                BLOCKED.write_text(json.dumps({"until": until}) + "\\n", encoding="utf-8")
+                print(f"::warning::reply refused, pausing replies for {BLOCK_HOURS} h")
+                return 1
+            save_set(AUTHORS, authors | {key})
+            print(f"[{e['episode']}] replied to a request")
+        authors.add(key)
+        sent += 1
     print(f"Done: {sent} {'would-be ' if DRY_RUN else ''}replies across {len(todo)} videos.")
     return 0
 
