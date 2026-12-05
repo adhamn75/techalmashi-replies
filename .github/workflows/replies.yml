@@ -53,6 +53,7 @@ jobs:
           fi
           python replier/youtube.py
       - name: Instagram replies
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
