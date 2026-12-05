@@ -1,17 +1,4 @@
-"""Reply to file requests under Instagram reels (free, GitHub Actions, Instagram API with Facebook Login).
-Public repository: logs and state never contain usernames or comment text (pairs are stored as short hashes).
-
-Every run: read the newest reels of the account, read each reel's top-level comments, and when a comment asks
-for the file (اريده / بدي / الملف / رابط / send / file ...) reply once with the matching file link.
-Which file: the reel's caption is matched against the keywords in IG_KEYWORDS (game names); with no match the
-reply gives the page that lists every free file.
-
-Same guards as scripts/auto_reply.py (owner's rule 2026-11-14: one reply per person per video, ever):
-- a comment id we answered is kept in state/ig_replied.json, and so is every (media id, username) as a hash;
-- comments by the account itself and comments that already have a reply from the account are skipped;
-- kill switch: a file `.replies_off` in the repo root, or DRY_RUN=1 to only list.
-Env: IG_ACCESS_TOKEN (Page access token), IG_USER_ID.
-"""
+"""Send predefined file replies to Instagram comments, at most once per viewer."""
 import hashlib
 import json
 import os
@@ -21,14 +8,14 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from youtube import is_request, requests_snake
+
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "files_map.json"
 LOG = ROOT / "state" / "ig_replied.json"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 API = "https://graph.facebook.com/v27.0"
 MAX_REPLIES = 20
-PAGE = "https://github.com/adhamn75/techalmashi-downloads/tree/main/files"
-RAW = "https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/"
 
 # words in the reel caption (lower-case) -> files_map "episode" id
 IG_KEYWORDS = {
@@ -50,12 +37,6 @@ IG_KEYWORDS = {
     "sudoku": "ep16-sudoku", "سودوكو": "ep16-sudoku",
     "connect4": "ep17-connect4", "connect 4": "ep17-connect4", "أربعة في صف": "ep17-connect4",
 }
-ASK = re.compile(
-    r"(أ|ا|إ)ريد|اريده|بد(ي|ى)|ابغ(ى|ا)|أبغ(ى|ا)|\bأبي\b|\bابي\b|ارسل|أرسل|ابعت|ابعث|الملف|ملف|رابط|لينك|"
-    r"\bi\s*want\b|\bsend\b|\bfile\b|\blink\b|\bplease\b.*\b(file|link)\b",
-    re.IGNORECASE,
-)
-
 
 def call(path, params=None, post=False):
     params = dict(params or {})
@@ -74,18 +55,45 @@ def pair_key(media_id, user):
 def load_log():
     try:
         return json.loads(LOG.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         return {"comments": [], "pairs": []}
 
 
-def reply_text(caption, files):
-    cap = (caption or "").lower()
-    for word, ep in IG_KEYWORDS.items():
-        if word in cap and ep in files:
-            f = files[ep]
-            url = f.get("download_url") or f"{RAW}{f['file']}"
-            return f"تفضّل 💚 حمّل الملف المطلوب من هنا:\n{url}\nافتحه بـ Excel واضغط Enable Content. خلّيك ذكي!"
-    return f"تفضّل 💚 كل الملفات المجانية هنا:\n{PAGE}\nافتح الملف بـ Excel واضغط Enable Content. خلّيك ذكي!"
+def episode_for_caption(caption):
+    episodes = {
+        episode for word, episode in IG_KEYWORDS.items()
+        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", (caption or "").lower())
+    }
+    return next(iter(episodes)) if len(episodes) == 1 else None
+
+
+def owner_replied(comment, owner_name, owner_id):
+    def matches(reply):
+        author = reply.get("from") or {}
+        return str(author.get("id")) == owner_id or (
+            reply.get("username") or author.get("username") or ""
+        ).lower() == owner_name
+
+    page = comment.get("replies") or {}
+    while True:
+        if any(matches(reply) for reply in page.get("data", [])):
+            return True
+        paging = page.get("paging", {})
+        if not paging.get("next"):
+            return False
+        cursor = paging.get("cursors", {}).get("after")
+        if not cursor:
+            raise RuntimeError("Instagram reply pagination did not provide a cursor")
+        page = call(f"{comment['id']}/replies", {"fields": "username,from", "after": cursor})
+
+
+def save_log(comments, pairs, authors):
+    LOG.parent.mkdir(exist_ok=True)
+    temp = LOG.with_suffix(".tmp")
+    temp.write_text(json.dumps({
+        "comments": sorted(comments), "pairs": sorted(pairs), "authors": sorted(authors),
+    }) + "\n", encoding="utf-8")
+    temp.replace(LOG)
 
 
 def main():
@@ -93,38 +101,51 @@ def main():
         print("Kill switch .replies_off present: no replies.")
         return 0
     me = os.environ["IG_USER_ID"]
-    files = {e["episode"]: e for e in json.loads(MAP.read_text(encoding="utf-8"))["files"]}
+    owner_name = call(me, {"fields": "username"})["username"].lower()
+    files = {e["episode"]: e["reply"] for e in json.loads(MAP.read_text(encoding="utf-8"))["files"] if e.get("reply")}
     log = load_log()
-    done_c, done_p = set(log["comments"]), set(log["pairs"])
-    sent = 0
-    media = call(f"{me}/media", {"fields": "id,caption,permalink", "limit": 25}).get("data", [])
-    for m in media:
-        # only Excel reels have a file; family/horror reels get no reply
-        if not any(w in (m.get("caption") or "").lower() for w in ("excel", "اكسل", "إكسل")):
-            continue
-        comments = call(f"{m['id']}/comments", {"fields": "id,text,username,from,replies{username}", "limit": 50}).get("data", [])
+    done_c, done_p, authors = set(log["comments"]), set(log["pairs"]), set(log.get("authors", []))
+    media = call(f"{me}/media", {"fields": "id,caption", "limit": 25}).get("data", [])
+    eligible = [(m["id"], episode_for_caption(m.get("caption"))) for m in media]
+    eligible = [(mid, episode) for mid, episode in eligible if episode in files]
+    candidates = []
+    for mid, episode in eligible:
+        comments = call(f"{mid}/comments", {
+            "fields": "id,text,username,from,replies{username,from}", "limit": 50,
+        }).get("data", [])
         for c in comments:
-            user = c.get("username") or (c.get("from") or {}).get("username") or ""
-            if c["id"] in done_c or pair_key(m["id"], user) in done_p:
+            author = c.get("from") or {}
+            user = c.get("username") or author.get("username") or ""
+            author_id = author.get("id")
+            if not author_id or str(author_id) == me or user.lower() == owner_name:
                 continue
-            if not ASK.search(c.get("text") or ""):
+            key = hashlib.sha256(str(author_id).encode()).hexdigest()
+            if key in authors:
                 continue
-            own = [r for r in (c.get("replies") or {}).get("data", []) if r.get("username") == (os.environ.get("IG_USERNAME") or "tech3almashi")]
-            if user == (os.environ.get("IG_USERNAME") or "tech3almashi") or own:
-                done_c.add(c["id"])
+            known = c["id"] in done_c or (user and any(pair_key(vid, user) in done_p for vid, _ in eligible))
+            if known or owner_replied(c, owner_name, me):
+                authors.add(key)
                 continue
-            text = reply_text(m.get("caption"), files)
-            print(f"{'[dry] ' if DRY_RUN else ''}reply to a request on {m.get('permalink')}")
-            if DRY_RUN or sent >= MAX_REPLIES:
-                continue
-            call(f"{c['id']}/replies", {"message": text}, post=True)
-            done_c.add(c["id"])
-            done_p.add(pair_key(m["id"], user))
-            sent += 1
+            request = c.get("text") or ""
+            target = "ep01-snake" if requests_snake(request) else episode if is_request(request) else None
+            if target in files:
+                candidates.append((c["id"], key, target))
     if not DRY_RUN:
-        LOG.parent.mkdir(exist_ok=True)
-        LOG.write_text(json.dumps({"comments": sorted(done_c), "pairs": sorted(done_p)}, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"replies sent: {sent}")
+        save_log(done_c, done_p, authors)
+    sent = 0
+    for comment_id, key, target in candidates:
+        if key in authors:
+            continue
+        if sent >= MAX_REPLIES:
+            break
+        if not DRY_RUN:
+            call(f"{comment_id}/replies", {"message": files[target]}, post=True)
+            done_c.add(comment_id)
+            save_log(done_c, done_p, authors | {key})
+        print(f"[{target}] {'would reply' if DRY_RUN else 'replied'}")
+        authors.add(key)
+        sent += 1
+    print(f"{sent} {'planned' if DRY_RUN else 'sent'} replies")
     return 0
 
 
