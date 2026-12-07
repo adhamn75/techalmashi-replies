@@ -237,6 +237,10 @@ def main() -> int:
         try:
             resp = read_threads(yt, e["videoId"])
         except Exception as err:
+            if "commentsDisabled" in str(err):
+                # comments are turned off on this video: nothing to answer there, keep going with the others
+                print(f"::warning::[{e['episode']}] comments are disabled on this video, skipping it")
+                continue
             print(f"[{e['episode']}] cannot read comments: {err}")
             return 1
         for th in resp.get("items", []):
