@@ -53,7 +53,10 @@ jobs:
           fi
           python replier/youtube.py
       - name: Instagram replies
-        if: ${{ !cancelled() }}
+        # Off since 2026-12-07 (owner's decision): Instagram is answered only by the private repo's
+        # "Instagram auto-reply" workflow, whose test passed. This copy never sent a live reply.
+        # Two bots with separate logs could answer the same comment twice: do not turn this back on.
+        if: ${{ false }}
         continue-on-error: true
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
