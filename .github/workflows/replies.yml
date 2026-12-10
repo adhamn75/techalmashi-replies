@@ -9,7 +9,7 @@ name: Replies to file requests
 # Without secrets every step exits quietly. Kill switch: add a file named .replies_off to the repo root.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "13,43 * * * *"  # off the busy :00/:10 marks, where GitHub drops most scheduled runs
   workflow_dispatch:
     inputs:
       dry_run:

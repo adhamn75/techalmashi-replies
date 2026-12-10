@@ -151,8 +151,10 @@ def entries(now: datetime, ups: dict) -> list[dict]:
 
 
 def due(e: dict, now: datetime) -> bool:
-    at = e.get("published")
-    return bool(at and now - at < timedelta(days=FRESH_DAYS)) or now.minute < 10
+    # GitHub runs this schedule only a few times a day, so the old "older videos only in the first 10 minutes
+    # of the hour" rule meant videos older than a week were never read. Reading a video costs 1 quota unit,
+    # so every live video is read on every run.
+    return True
 
 
 def read_threads(yt, video_id: str) -> dict:
