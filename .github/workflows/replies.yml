@@ -28,6 +28,7 @@ on:
         default: true
 
 permissions:
+  issues: write
   contents: write
   models: read
 
@@ -77,3 +78,14 @@ jobs:
       - name: Save the reply state
         if: always()
         run: bash replier/save_state.sh
+      - name: Alert the owner if this run failed
+        # Added 2026-12-10: opens ONE issue (no duplicates) so GitHub notifies the owner by email/app. Free, a few seconds.
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          t="⚠️ فشل التشغيل: ${{ github.workflow }}"
+          if [ -z "$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$t\"" --json number --jq '.[0].number')" ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$t" --body "التشغيل وقف بخطأ: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID — سكّر هالتنبيه بعد ما ينحل."
+          fi
