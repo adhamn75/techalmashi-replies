@@ -10,12 +10,11 @@ name: Replies to comments
 # Live replies need the repository variable YT_LIVE_REPLIES = 1 (otherwise every run is a dry run).
 # Kill switch: add a file named .replies_off to the repo root.
 #
-# Why a long loop: GitHub drops most scheduled runs (the old 2-per-hour cron ran about twice a day).
-# One run now stays up ~5.5 h and checks every 20 min; four crons a day restart it, so a dropped cron costs little.
+# Since 2026-12-10 (owner's choice): one scheduled run a day, one pass, then it ends.
+# The 5.5 h loop is still available by hand: Run workflow with "once" unticked.
 on:
   schedule:
-    - cron: "17 0,6,12,18 * * *"
-    - cron: "47 3,9,15,21 * * *"
+    - cron: "37 19 * * *"  # once a day, 21:37 Beirut: one quick pass, then the run ends (owner's choice 2026-12-10)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -60,7 +59,7 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}
-          ONCE: ${{ inputs.once && '1' || '0' }}
+          ONCE: ${{ (github.event_name == 'schedule' || inputs.once) && '1' || '0' }}  # scheduled run = one pass only
         run: bash replier/loop.sh
       - name: Instagram replies
         # Off since 2026-12-07 (owner's decision): Instagram is answered only by the private repo's
