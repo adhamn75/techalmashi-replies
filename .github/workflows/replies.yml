@@ -1,33 +1,44 @@
-name: Replies to file requests
+name: Replies to comments
 
 # Free: this repository is public, so GitHub-hosted runners cost nothing and use no minutes of any plan.
-# Replies under comments that ask for an Excel file (YouTube + Instagram), at most one reply per account on each platform.
-# Needs these repository secrets (Settings > Secrets and variables > Actions):
-#   YT_CLIENT_SECRET, YT_REFRESH_TOKEN   (YouTube OAuth credentials)
-#   IG_ACCESS_TOKEN, IG_USER_ID      (Instagram; optional - without them the Instagram step is skipped)
-# YouTube variables YT_CLIENT_ID and YT_EXPECTED_CHANNEL_ID can override the app and channel defaults.
-# Without secrets every step exits quietly. Kill switch: add a file named .replies_off to the repo root.
+# Replies under comments on BOTH YouTube channels (tech3almashi + Horror shorts): file requests get the Excel file link,
+# other comments get one short reply written by GitHub Models (free with GITHUB_TOKEN). One reply per person per video.
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   YT_CLIENT_SECRET + YT_REFRESH_TOKEN or YT_TOKEN_ENC          (tech3almashi)
+#   YT_TOKEN_ENC_HORROR (= contents of youtube_token_horror.enc) (Horror shorts; without it that channel is skipped)
+#   FB_PAGE_TOKEN, FB_PAGE_ID                                    (Facebook page; optional)
+# Live replies need the repository variable YT_LIVE_REPLIES = 1 (otherwise every run is a dry run).
+# Kill switch: add a file named .replies_off to the repo root.
+#
+# Why a long loop: GitHub drops most scheduled runs (the old 2-per-hour cron ran about twice a day).
+# One run now stays up ~5.5 h and checks every 20 min; four crons a day restart it, so a dropped cron costs little.
 on:
   schedule:
-    - cron: "13,43 * * * *"  # off the busy :00/:10 marks, where GitHub drops most scheduled runs
+    - cron: "17 0,6,12,18 * * *"
+    - cron: "47 3,9,15,21 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
         description: "Only list what it would reply to"
         type: boolean
         default: true
+      once:
+        description: "One pass only (no 5.5 h loop)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
+  models: read
 
 concurrency:
   group: replies
-  cancel-in-progress: false
+  cancel-in-progress: false  # a new run waits for the old loop to end (no reply can be cut in half)
 
 jobs:
   reply:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,28 +47,21 @@ jobs:
           cache: pip
           cache-dependency-path: .github/workflows/replies.yml
       - run: pip install -q google-api-python-client google-auth
-      - name: Use the file list published in techalmashi-downloads
-        # Publish Shorts (private repo) copies each approved Excel file and its entry there. Only used when it
-        # lists at least as many files as this repo's own copy, all with a link.
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/adhamn75/techalmashi-downloads/main/files_map.json -o /tmp/map.json || { echo "Keeping the local file list"; exit 0; }
-          if python -c "import json; new=json.load(open('/tmp/map.json',encoding='utf-8'))['files']; old=json.load(open('files_map.json',encoding='utf-8'))['files']; assert len(new)>=len(old) and all(e.get('download_url') for e in new)"; then cp /tmp/map.json files_map.json; echo "Using the published file list"; else echo "Keeping the local file list"; fi
-      - name: YouTube replies
+      - name: Reply loop
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID || '341469001296-s8c6l4f9keuqbp6sngbil3ev4mhh8oj4.apps.googleusercontent.com' }}
           YT_EXPECTED_CHANNEL_ID: ${{ vars.YT_EXPECTED_CHANNEL_ID || 'UC089ZB6HkdbJhATBrddL7oQ' }}
+          YT_HORROR_HANDLE: ${{ vars.YT_HORROR_HANDLE || '@Horrorshorts-l9i' }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_REFRESH_TOKEN_EXCEL: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
+          YT_TOKEN_ENC_HORROR: ${{ secrets.YT_TOKEN_ENC_HORROR }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}
-        run: |
-          if [ -z "$YT_CLIENT_ID" ] || [ -z "$YT_CLIENT_SECRET" ] || { [ -z "$YT_REFRESH_TOKEN" ] && [ -z "$YT_TOKEN_ENC" ]; }; then echo "YouTube configuration not set yet: nothing to do"; exit 0; fi
-          if [ -z "$YT_REFRESH_TOKEN" ]; then
-            YT_REFRESH_TOKEN=$(printf '%s' "$YT_TOKEN_ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:YT_CLIENT_SECRET)
-            echo "::add-mask::$YT_REFRESH_TOKEN"
-            export YT_REFRESH_TOKEN
-          fi
-          python replier/youtube.py
+          ONCE: ${{ inputs.once && '1' || '0' }}
+        run: bash replier/loop.sh
       - name: Instagram replies
         # Off since 2026-12-07 (owner's decision): Instagram is answered only by the private repo's
         # "Instagram auto-reply" workflow, whose test passed. This copy never sent a live reply.
@@ -73,11 +77,4 @@ jobs:
           python replier/instagram.py
       - name: Save the reply state
         if: always()
-        run: |
-          git checkout -- files_map.json 2>/dev/null || true
-          git config user.name "replies-bot"
-          git config user.email "replies-bot@users.noreply.github.com"
-          git add state
-          git diff --cached --quiet && exit 0
-          git commit -q -m "Reply state"
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q && exit 0; sleep 5; done
+        run: bash replier/save_state.sh

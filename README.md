@@ -1,5 +1,14 @@
 # techalmashi-replies
 
+**Since 2026-12-10:** the bot answers comments on every live video of BOTH YouTube channels (tech3almashi and
+Horror shorts, incl. «دفتر الجارة») and, when its secrets exist, the Facebook page. File requests still get the
+file link; any other recent comment gets one short reply written by GitHub Models (free, `replier/ai.py`), or none
+for spam/links/insults. One reply per person per video, never in a thread the channel already answered by hand.
+A run stays up ~5.5 h and checks every 20 min (GitHub dropped most of the old 30-min crons). Caps: 12 replies per
+pass, 25 per channel per day, quiet 07:50–08:45 UTC so the daily uploads get the quota first.
+Horror needs the secret `YT_TOKEN_ENC_HORROR` (contents of `youtube_token_horror.enc` from the private repo).
+Instagram stays in the private repo; TikTok has no public API to reply to comments.
+
 Automatic replies for the free Excel files of the **تك عالماشي** channel, on YouTube and Instagram.
 When someone comments that they want the file («اريده», «بدي الملف», "send"…), the bot replies once, under that
 comment, with the download link. The files themselves live in

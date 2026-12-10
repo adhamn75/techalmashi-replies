@@ -1,15 +1,19 @@
-"""Reply to file requests in YouTube comments (free, GitHub Actions, YouTube Data API).
+"""Reply to YouTube comments on every live video of one channel (free, GitHub Actions, YouTube Data API).
 
-Every run: for each video in files_map.json (its videoId, or the upload whose title matches the entry's
-title), read the newest comment threads and, when a top-level comment asks for the file (اريده / بدي / الملف /
-رابط / send / file ...), reply under it once with that entry's "reply" text.
+Every run, for each of the channel's newest uploads, read the newest comment threads:
+- a file request («اريده», «بدي الملف», send, link ...) under an Excel video in files_map.json gets that file's
+  predefined reply (an explicit Snake request gets the Snake file);
+- any other recent comment gets one short reply written by GitHub Models (replier/ai.py), or none when the
+  model says SKIP (spam, links, insults, nothing to add).
 
-One reply per YouTube author across the channel. The bot checks existing channel replies on the
-threads it reads and keeps hashed author IDs, including authors answered manually on those threads.
-A refused reply pauses replies for 6 hours (state/youtube_blocked.json): each refused call still costs quota.
-Kill switch: create a file named .replies_off in the repo root. DRY_RUN=1 only lists what it would reply to.
+Owner's rule (2026-11-14): ONE bot reply per person per video, ever (state/<ch>_pairs.json), never in a thread
+where the channel already answered (including by hand), never twice in the same thread (state/<ch>_replied.json).
+Caps per run and per day keep the shared 10,000-unit API quota for uploads (a reply costs 50 units).
+A refused reply pauses replies for 6 hours. Kill switch: a file .replies_off in the repo root.
+DRY_RUN=1 only lists what it would reply to.
 
-Env: YT_REFRESH_TOKEN, YT_CLIENT_SECRET.
+Env: YT_REFRESH_TOKEN, YT_CLIENT_ID, YT_CLIENT_SECRET, YT_CHANNEL (excel|horror),
+     YT_EXPECTED_CHANNEL_ID or YT_EXPECTED_HANDLE, GITHUB_TOKEN (for AI replies; without it only file replies).
 """
 import hashlib
 import json
@@ -23,14 +27,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "files_map.json"
 STATE = ROOT / "state"
-REPLIED = STATE / "youtube_replied.json"
-PAIRS = STATE / "youtube_pairs.json"
-AUTHORS = STATE / "youtube_authors.json"
-BLOCKED = STATE / "youtube_blocked.json"
+CHANNEL = os.environ.get("YT_CHANNEL", "excel").strip() or "excel"
+PREFIX = "youtube" if CHANNEL == "excel" else f"youtube_{CHANNEL}"  # keep the Excel channel's old state files
+REPLIED = STATE / f"{PREFIX}_replied.json"
+PAIRS = STATE / f"{PREFIX}_pairs.json"
+SEEN = STATE / f"{PREFIX}_seen.json"  # threads the AI decided to skip: never asked again
+DAILY = STATE / f"{PREFIX}_daily.json"
+BLOCKED = STATE / f"{PREFIX}_blocked.json"
 OFF = ROOT / ".replies_off"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 BLOCK_HOURS = 6
-FRESH_DAYS = 7  # newer videos are read on every run; older ones about once an hour
+GENERAL = os.environ.get("GENERAL_REPLIES", "1") == "1"  # AI replies to non-file comments
+SINCE_DAYS = int(os.environ.get("REPLY_SINCE_DAYS", "10"))  # only answer comments newer than this
+MAX_PER_RUN = int(os.environ.get("MAX_PER_RUN", "12"))
+MAX_PER_DAY = int(os.environ.get("MAX_PER_DAY", "25"))  # per channel: 2 x 25 x 50 units = 2,500 of the shared 10,000
+FRESH_DAYS = 7  # videos newer than this are read on every run; the rest only when FULL_SCAN=1 (quota)
+FULL_SCAN = os.environ.get("FULL_SCAN") == "1" or os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ASK = re.compile(
     r"(?:(?:أ|ا|إ)ريد(?:ه)?|بدي|ابغى|أبي|ابي|ارسل|أرسل|ابعت|ابعث|send|i want|"
@@ -205,92 +218,129 @@ def blocked(now: datetime) -> bool:
 
 def main() -> int:
     if not os.environ.get("YT_REFRESH_TOKEN"):
-        print("YouTube token not available; nothing to do.")
+        print(f"[{CHANNEL}] YouTube token not available; nothing to do.")
         return 0
     if OFF.exists():
         print(f"Replies are switched off ({OFF.name} exists).")
         return 0
     now = datetime.now(timezone.utc)
+    if 7 * 60 + 50 <= now.hour * 60 + now.minute < 8 * 60 + 45:
+        print("Quiet window around the 08:00 UTC quota reset: the daily uploads go first.")
+        return 0
     if not DRY_RUN and blocked(now):
-        print("Replies are paused after a refused reply (see state/youtube_blocked.json).")
+        print(f"[{CHANNEL}] replies are paused after a refused reply (see {BLOCKED.name}).")
         return 0
     yt = client()
-    expected_channel = os.environ.get("YT_EXPECTED_CHANNEL_ID", "").strip()
-    if not expected_channel:
-        channels = yt.channels().list(part="id", forHandle="@tech3almashi").execute().get("items", [])
-        expected_channel = channels[0]["id"] if len(channels) == 1 else ""
+    expected = os.environ.get("YT_EXPECTED_CHANNEL_ID", "").strip()
+    handle = os.environ.get("YT_EXPECTED_HANDLE", "").strip()
+    if not expected and handle:
+        items = yt.channels().list(part="id", forHandle=handle).execute().get("items", [])
+        expected = items[0]["id"] if len(items) == 1 else ""
     try:
         me = authorized_channel(yt)
-        if not expected_channel or me != expected_channel:
-            raise ValueError("OAuth channel does not match the configured YouTube channel.")
-        print("Verified OAuth channel matches @tech3almashi.")
+        if not expected or me != expected:
+            raise ValueError(f"[{CHANNEL}] OAuth channel does not match the configured YouTube channel.")
+        print(f"[{CHANNEL}] verified OAuth channel.")
         ups = uploads(yt, me)
     except ValueError as err:
         print(f"::error::{err}")
         return 1
-    manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or os.environ.get("FORCE_ALL") == "1"
-    catalog = entries(now, ups)
-    todo = [e for e in catalog if e.get("reply") and (manual or due(e, now))]
-    replied, pairs = load_set(REPLIED), load_set(PAIRS)
-    authors = load_set(AUTHORS)
+
+    catalog = entries(now, ups) if CHANNEL == "excel" else []
+    files_by_video = {e["videoId"]: e for e in catalog if e.get("reply")}
     snake = next((e for e in catalog if e.get("episode") == "ep01-snake" and e.get("reply")), None)
-    candidates = []
-    for e in todo:
+    replied, pairs, seen = load_set(REPLIED), load_set(PAIRS), load_set(SEEN)
+    try:
+        daily = json.loads(DAILY.read_text(encoding="utf-8"))
+    except Exception:
+        daily = {}
+    today = now.strftime("%Y-%m-%d")
+    used_today = daily.get(today, 0)
+    since = now - timedelta(days=SINCE_DAYS)
+    live = [(vid, v) for vid, v in ups.items() if not v.get("published") or v["published"] <= now]
+    if not FULL_SCAN:
+        fresh = now - timedelta(days=FRESH_DAYS)
+        live = [(vid, v) for vid, v in live if not v.get("published") or v["published"] >= fresh]
+
+    from ai import write_reply
+
+    sent = 0
+    budget = min(MAX_PER_RUN, MAX_PER_DAY - used_today)
+    for vid, video in live:
+        if budget - sent <= 0:
+            break
         try:
-            resp = read_threads(yt, e["videoId"])
+            resp = read_threads(yt, vid)
         except Exception as err:
             if "commentsDisabled" in str(err):
-                # comments are turned off on this video: nothing to answer there, keep going with the others
-                print(f"::warning::[{e['episode']}] comments are disabled on this video, skipping it")
                 continue
-            print(f"[{e['episode']}] cannot read comments: {err}")
-            return 1
-        for th in resp.get("items", []):
+            print(f"::warning::[{CHANNEL}] cannot read comments of {vid}: {str(err)[:150]}")
+            continue
+        for th in reversed(resp.get("items", [])):  # oldest first, so earlier viewers are answered first
+            if budget - sent <= 0:
+                break
             snippet = th["snippet"]
             comment = snippet["topLevelComment"]
             top = comment["snippet"]
             who = top.get("authorChannelId", {}).get("value")
             if not who or who == me or snippet.get("channelId") != me:
                 continue
-            key = author_key(who)
-            if key in authors:
+            if th["id"] in replied or th["id"] in seen:
                 continue
-            display_name = top.get("authorDisplayName")
-            legacy_match = display_name and any(
-                pair_key(item["videoId"], display_name) in pairs for item in catalog
-            )
-            if th["id"] in replied or legacy_match or owner_replied(yt, th, me):
-                authors.add(key)
+            pk = pair_key(vid, who)
+            if pk in pairs:
+                continue
+            created = parse_time(top.get("publishedAt"))
+            text = top.get("textDisplay", "")
+            file_entry = snake if snake and requests_snake(text) else (
+                files_by_video.get(vid) if is_request(text) else None)
+            if not file_entry and (not GENERAL or (created and created < since)):
+                continue
+            if owner_replied(yt, th, me):  # answered already (by hand or earlier): leave it
+                replied.add(th["id"])
+                pairs.add(pk)
+                continue
+            if file_entry:
+                reply = file_entry["reply"]
             else:
-                request = top.get("textDisplay", "")
-                target = snake if requests_snake(request) else e if is_request(request) else None
-                if target:
-                    candidates.append((target, comment["id"], key))
-
-    if not DRY_RUN:
-        save_set(AUTHORS, authors)
-    sent = 0
-    for e, parent_id, key in candidates:
-        if key in authors:
-            continue
-        if DRY_RUN:
-            print(f"[{e['episode']}] WOULD send the configured reply")
-        else:
+                reply = write_reply(text, video.get("title", ""), CHANNEL)
+                if reply is None:  # model not reachable now: try again next run
+                    continue
+                if not reply:
+                    seen.add(th["id"])
+                    continue
+            if DRY_RUN:
+                print(f"[{CHANNEL}] WOULD reply on {vid}: {reply[:80]}")
+                sent += 1
+                continue
             try:
                 yt.comments().insert(
-                    part="snippet", body={"snippet": {"parentId": parent_id, "textOriginal": e["reply"]}}
+                    part="snippet", body={"snippet": {"parentId": comment["id"], "textOriginal": reply}}
                 ).execute()
-            except Exception:
-                until = (now + timedelta(hours=BLOCK_HOURS)).isoformat()
+            except Exception as err:
                 STATE.mkdir(exist_ok=True)
-                BLOCKED.write_text(json.dumps({"until": until}) + "\\n", encoding="utf-8")
-                print(f"::warning::reply refused, pausing replies for {BLOCK_HOURS} h")
-                return 1
-            save_set(AUTHORS, authors | {key})
-            print(f"[{e['episode']}] replied to a request")
-        authors.add(key)
-        sent += 1
-    print(f"Done: {sent} {'would-be ' if DRY_RUN else ''}replies across {len(todo)} videos.")
+                until = (now + timedelta(hours=BLOCK_HOURS)).isoformat()
+                BLOCKED.write_text(json.dumps({"until": until}) + "\n", encoding="utf-8")
+                print(f"::warning::[{CHANNEL}] reply refused ({str(err)[:120]}), pausing replies for {BLOCK_HOURS} h")
+                break
+            replied.add(th["id"])
+            pairs.add(pk)
+            sent += 1
+            print(f"[{CHANNEL}] replied on {vid} ({'file' if file_entry else 'comment'})")
+        else:
+            continue
+        if BLOCKED.exists() and blocked(now):
+            break
+
+    if not DRY_RUN:
+        save_set(REPLIED, replied)
+        save_set(PAIRS, pairs)
+        save_set(SEEN, seen)
+        daily = {k: v for k, v in daily.items() if k >= (now - timedelta(days=3)).strftime("%Y-%m-%d")}
+        daily[today] = used_today + sent
+        DAILY.write_text(json.dumps(daily) + "\n", encoding="utf-8")
+    print(f"[{CHANNEL}] done: {sent} {'would-be ' if DRY_RUN else ''}replies across {len(live)} videos "
+          f"({used_today + sent}/{MAX_PER_DAY} today).")
     return 0
 
 
