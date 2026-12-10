@@ -5,7 +5,8 @@ name: Replies to comments
 # other comments get one short reply written by GitHub Models (free with GITHUB_TOKEN). One reply per person per video.
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   YT_CLIENT_SECRET + YT_REFRESH_TOKEN or YT_TOKEN_ENC          (tech3almashi)
-#   YT_TOKEN_ENC_HORROR (= contents of youtube_token_horror.enc) (Horror shorts; without it that channel is skipped)
+#   Horror shorts is NOT answered here since 2026-12-10: its token only opens with the private repo's client secret,
+#   so the private repo runs horror_replies.yml (once a day) with this repo's replier/youtube.py.
 #   FB_PAGE_TOKEN, FB_PAGE_ID                                    (Facebook page; optional)
 # Live replies need the repository variable YT_LIVE_REPLIES = 1 (otherwise every run is a dry run).
 # Kill switch: add a file named .replies_off to the repo root.
@@ -55,7 +56,6 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN_EXCEL: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_TOKEN_ENC: ${{ secrets.YT_TOKEN_ENC }}
-          YT_TOKEN_ENC_HORROR: ${{ secrets.YT_TOKEN_ENC_HORROR }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           DRY_RUN: ${{ (inputs.dry_run || vars.YT_LIVE_REPLIES != '1') && '1' || '0' }}

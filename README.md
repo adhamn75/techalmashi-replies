@@ -6,7 +6,7 @@ file link; any other recent comment gets one short reply written by GitHub Model
 for spam/links/insults. One reply per person per video, never in a thread the channel already answered by hand.
 A run stays up ~5.5 h and checks every 20 min (GitHub dropped most of the old 30-min crons). Caps: 12 replies per
 pass, 25 per channel per day, quiet 07:50–08:45 UTC so the daily uploads get the quota first.
-Horror needs the secret `YT_TOKEN_ENC_HORROR` (contents of `youtube_token_horror.enc` from the private repo).
+Horror shorts is answered by the private repo (`horror_replies.yml`, once a day) with this repo's `replier/youtube.py`: its token only opens with the private repo's client secret. Since 2026-12-10 the scheduled run here is one pass a day (21:37 Beirut).
 Instagram stays in the private repo; TikTok has no public API to reply to comments.
 
 Automatic replies for the free Excel files of the **تك عالماشي** channel, on YouTube and Instagram.
