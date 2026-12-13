@@ -48,7 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ASK = re.compile(
     r"(?:(?:أ|ا|إ)ريد(?:ه)?|بدي|ابغى|أبي|ابي|ارسل|أرسل|ابعت|ابعث|send|i want|"
     r"file|link|الملف|ملف|الرابط|رابط|لينك|الكود|كود)"
-    r"(?:\s+(?:لي|the|me|please|الملف|ملف|الرابط|رابط|لينك|الكود|كود|file|link|code))*",
+    r"(?:\s+(?:لي|the|me|it|please|الملف|ملف|الرابط|رابط|لينك|الكود|كود|file|link|code))*",
     re.IGNORECASE,
 )
 
