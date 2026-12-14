@@ -216,6 +216,13 @@ def blocked(now: datetime) -> bool:
         return False
 
 
+def quota_quiet_delay(now: datetime) -> float:
+    """Seconds remaining in the UTC quiet window, or zero outside it."""
+    start = now.replace(hour=7, minute=50, second=0, microsecond=0)
+    end = start.replace(hour=8, minute=45)
+    return (end - now).total_seconds() if start <= now < end else 0.0
+
+
 def main() -> int:
     if not os.environ.get("YT_REFRESH_TOKEN"):
         print(f"[{CHANNEL}] YouTube token not available; nothing to do.")
@@ -224,9 +231,23 @@ def main() -> int:
         print(f"Replies are switched off ({OFF.name} exists).")
         return 0
     now = datetime.now(timezone.utc)
-    if 7 * 60 + 50 <= now.hour * 60 + now.minute < 8 * 60 + 45:
-        print("Quiet window around the 08:00 UTC quota reset: the daily uploads go first.")
-        return 0
+    while (delay := quota_quiet_delay(now)) > 0:
+        # Only the free public scheduled single pass waits; private and manual
+        # runs keep their original quiet-window behavior.
+        if not (
+            CHANNEL == "excel"
+            and os.environ.get("GITHUB_REPOSITORY") == "adhamn75/techalmashi-replies"
+            and os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+            and os.environ.get("ONCE") == "1"
+        ):
+            print("Quiet window around the 08:00 UTC quota reset: the daily uploads go first.")
+            return 0
+        print(f"Waiting {delay:.0f}s for the quota quiet window to end before scanning.", flush=True)
+        time.sleep(delay + 1)
+        now = datetime.now(timezone.utc)
+        if OFF.exists():
+            print(f"Replies are switched off ({OFF.name} exists).")
+            return 0
     if not DRY_RUN and blocked(now):
         print(f"[{CHANNEL}] replies are paused after a refused reply (see {BLOCKED.name}).")
         return 0
